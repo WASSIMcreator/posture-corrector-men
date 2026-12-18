@@ -1,8 +1,9 @@
 const CONFIG = {
   ENDPOINT_URL: 'https://script.google.com/macros/s/AKfycbw9bqHm5sMdjRlY6XCopMk5S5Fnhsn74mLirwllox8x_ef28kxWh0Ja46yyI-K9q96yYA/exec',
-  META_PIXEL_ID: '',
+  META_PIXEL_ID: '1521469313162842',
   WHATSAPP_NUMBER: '212706828446',
   PRODUCT_KEY: 'posture_corrector',
+  PRODUCT_ID: 'posture-corrector-men',
   PRODUCT_NAME: 'حزام تقويم الظهر والأكتاف للرجال',
   OFFERS: { 1: 149, 2: 259 }
 };
@@ -43,7 +44,10 @@ if (typeof window !== 'undefined') window.__POSTURE_CONFIG__ = CONFIG;
     return /^(06|07)\d{8}$/.test(s) ? s : null;
   }
 
+  const isTestUrl = () => /[?&]test=1\b/i.test(safe(() => window.location.search, '') || '');
+
   function initPixel() {
+    if (isTestUrl()) return;
     const id = String(CONFIG.META_PIXEL_ID || '').trim();
     if (!/^\d{8,20}$/.test(id)) return;
     try {
@@ -58,7 +62,13 @@ if (typeof window !== 'undefined') window.__POSTURE_CONFIG__ = CONFIG;
       if (typeof window.fbq === 'function') {
         window.fbq('init', id);
         window.fbq('track', 'PageView');
-        window.fbq('track', 'ViewContent', { content_name: CONFIG.PRODUCT_NAME, value: priceOf(1), currency: 'MAD' });
+        window.fbq('track', 'ViewContent', {
+          content_ids: [CONFIG.PRODUCT_ID],
+          content_type: 'product',
+          content_name: CONFIG.PRODUCT_NAME,
+          value: priceOf(1),
+          currency: 'MAD'
+        });
       }
     } catch (_) {}
   }
@@ -131,7 +141,24 @@ if (typeof window !== 'undefined') window.__POSTURE_CONFIG__ = CONFIG;
     for (const [el, out] of fields) on(el, 'input', () => setErr(el, out, ''));
 
     const isField = (el) => !!(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && el.type !== 'radio' && el.type !== 'hidden');
-    on(form, 'focusin', (e) => { if (isField(e.target)) { focused = true; syncSticky(); } });
+    let icFired = false;
+    const fireIC = () => {
+      if (icFired || isTestUrl()) return;
+      icFired = true;
+      if (typeof window.fbq === 'function') {
+        try {
+          window.fbq('track', 'InitiateCheckout', {
+            content_ids: [CONFIG.PRODUCT_ID],
+            content_type: 'product',
+            content_name: CONFIG.PRODUCT_NAME,
+            num_items: qty,
+            value: priceOf(qty),
+            currency: 'MAD'
+          });
+        } catch (_) {}
+      }
+    };
+    on(form, 'focusin', (e) => { if (isField(e.target)) { focused = true; syncSticky(); fireIC(); } });
     on(form, 'focusout', () => setTimeout(() => { focused = !!(document.activeElement && form.contains(document.activeElement) && isField(document.activeElement)); syncSticky(); }, 60));
 
     if (sticky) {
@@ -159,14 +186,27 @@ if (typeof window !== 'undefined') window.__POSTURE_CONFIG__ = CONFIG;
       if (bad) { safe(() => bad.focus()); return; }
 
       const quantity = qty === 2 ? 2 : 1, size = sz1, size2 = quantity === 2 ? sz2 : '', totalPrice = priceOf(quantity);
-      const orderId = genId(), eventId = genId();
+      const orderId = genId();
+      const leadEventId = 'lead_' + orderId;
+      const purchaseEventId = 'pur_' + orderId;
+      const isTest = isTestUrl() || /(^|\s)(test|تيست)(\s|$)/i.test(name);
+      const pageUrl = safe(() => window.location.href, '') || '';
+      const ua = safe(() => navigator.userAgent, '') || '';
       const order = { name, phone, city, quantity, size, size2, totalPrice, orderId };
       const payload = Object.assign({
         product: CONFIG.PRODUCT_KEY || 'posture_corrector',
-        eventId, productName: CONFIG.PRODUCT_NAME,
-        pageUrl: safe(() => window.location.href, '') || '',
-        userAgent: safe(() => navigator.userAgent, '') || '',
-        fbp: getCookie('_fbp'), fbc: getFbc(), timestamp: new Date().toISOString()
+        eventId: leadEventId,
+        event_id: leadEventId,
+        purchase_event_id: purchaseEventId,
+        is_test: isTest,
+        productName: CONFIG.PRODUCT_NAME,
+        pageUrl,
+        event_source_url: pageUrl,
+        userAgent: ua,
+        user_agent: ua,
+        fbp: isTest ? '' : getCookie('_fbp'),
+        fbc: isTest ? '' : getFbc(),
+        timestamp: new Date().toISOString()
       }, order);
 
       setBusy(true, totalPrice);
@@ -200,8 +240,17 @@ if (typeof window !== 'undefined') window.__POSTURE_CONFIG__ = CONFIG;
         }
 
         setBusy(false, priceOf(qty));
-        if (typeof window.fbq === 'function') {
-          try { window.fbq('track', 'Lead', { value: totalPrice, currency: 'MAD', content_name: CONFIG.PRODUCT_NAME }, { eventID: eventId }); } catch (_) {}
+        if (!isTest && typeof window.fbq === 'function') {
+          const evData = {
+            content_ids: [CONFIG.PRODUCT_ID],
+            content_type: 'product',
+            content_name: CONFIG.PRODUCT_NAME,
+            num_items: quantity,
+            value: totalPrice,
+            currency: 'MAD'
+          };
+          try { window.fbq('track', 'Lead', evData, { eventID: leadEventId }); } catch (_) {}
+          try { window.fbq('track', 'Purchase', evData, { eventID: purchaseEventId }); } catch (_) {}
         }
 
         const put = (id, v) => { const n = $(id); if (n) n.textContent = v; };
