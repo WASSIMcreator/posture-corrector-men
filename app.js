@@ -4,7 +4,7 @@ const CONFIG = {
   WHATSAPP_NUMBER: '212706828446',
   PRODUCT_KEY: 'posture_corrector',
   PRODUCT_NAME: 'حزام تقويم الظهر والأكتاف للرجال',
-  OFFERS: { 1: 179, 2: 319 }
+  OFFERS: { 1: 149, 2: 259 }
 };
 
 if (typeof window !== 'undefined') window.__POSTURE_CONFIG__ = CONFIG;
@@ -15,7 +15,7 @@ if (typeof window !== 'undefined') window.__POSTURE_CONFIG__ = CONFIG;
   const $ = (id) => document.getElementById(id);
   const on = (el, ev, fn, o) => el && el.addEventListener(ev, fn, o);
   const safe = (fn, fb) => { try { return fn(); } catch (_) { return fb; } };
-  const priceOf = (q) => Number(CONFIG.OFFERS[q]) || Number(CONFIG.OFFERS[1]) || 179;
+  const priceOf = (q) => Number(CONFIG.OFFERS[q]) || Number(CONFIG.OFFERS[1]) || 149;
   const waUrl = (t) => 'https://wa.me/' + String(CONFIG.WHATSAPP_NUMBER || '').replace(/\D+/g, '') + '?text=' + encodeURIComponent(t);
   const genId = () => safe(() => typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : '') || ('id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10));
 
